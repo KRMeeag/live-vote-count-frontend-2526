@@ -1,75 +1,128 @@
-# React + TypeScript + Vite
+# COMELEC Live Vote Tracker: Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A live voter turnout dashboard for the De La Salle Lipa Student Government Elections 2025–2026, made for the Commission on Elections (COMELEC). It shows how many students have voted, ranks the colleges by participation, and points viewers to the voting form.
 
-Currently, two official plugins are available:
+It works on a large shared screen or a phone, and updates itself every minute. It shows turnout only, never candidate results or individual votes.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+![Desktop dashboard with overall turnout, college ranking, voting QR code and a facts card](docs/dashboard-desktop.png)
 
-## React Compiler
+*Screenshots use sample data. The figures are not real election results.*
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+This repo is the React app. The API it reads from is in [live-vote-count-backend-2526](https://github.com/KRMeeag/live-vote-count-backend-2526).
 
-Note: This will impact Vite dev & build performances.
+## Features
 
-## Expanding the ESLint configuration
+- **Overall turnout:** total votes, eligible voters, percentage, and a chart split by college.
+- **College leaderboard:** cards slide into their new positions when one college overtakes another.
+- **Live updates:** a countdown to the next refresh and a status badge (`CONNECTING`, `LIVE` or `DATA STALE`).
+- **Under review mode:** COMELEC can pause one college's figures from the spreadsheet, with no code change.
+- **Ways to vote:** a QR code on large screens and a "Vote now" button on smaller ones.
+- **Did you know?:** rotating facts about the elections.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+| Under review | Mobile |
+| --- | --- |
+| <img src="docs/dashboard-under-review.png" alt="Dashboard with one college under verification and the overall percentage pending" width="560"> | <img src="docs/dashboard-mobile.png" alt="Dashboard on a phone, with a floating Vote now button" width="220"> |
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## How it works
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```mermaid
+flowchart LR
+  A["Google Sheet<br/>College_Summary tab"] -->|"Sheets API, read-only"| B["Backend<br/>Express"]
+  B -->|"GET /api/tally"| C["Frontend<br/>React dashboard"]
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+COMELEC maintains the numbers in a Google Sheet, so there is no separate database or admin panel to run. The backend turns the sheet into JSON, and this app fetches it.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Some design choices worth knowing:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+- **Ranking uses percentage, not vote count**, so a small college can compete with a large one.
+- **Refreshes follow the clock.** The app fetches on load, then at the start of every minute, so screens with synchronized clocks update together and the countdown stays accurate.
+- **A failed refresh keeps the last good data.** Each response is checked before it is shown. If a refresh fails, the numbers stay up and the badge changes to `DATA STALE` until the next successful one.
+- **A college under review is not ranked.** It moves to the bottom without a percentage, and the overall turnout shows `PENDING`, so an unverified population count never produces a misleading total.
+
+## Tech stack
+
+React 19 with the React Compiler, TypeScript, Vite 8, Tailwind CSS 4, Framer Motion, Axios and Lucide icons.
+
+## Getting started
+
+You need Node.js 20.19+ or 22.12+, and the [backend](https://github.com/KRMeeag/live-vote-count-backend-2526) running.
+
+1. Install the dependencies:
+
+   ```bash
+   git clone https://github.com/KRMeeag/live-vote-count-frontend-2526.git
+   cd live-vote-count-frontend-2526
+   npm install
+   ```
+
+2. Create a `.env` file with the backend URL. Include `/api`, with no slash at the end:
+
+   ```env
+   VITE_API_URL=http://localhost:5000/api
+   ```
+
+3. Start the app and open http://localhost:5173:
+
+   ```bash
+   npm run dev
+   ```
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts the development server |
+| `npm run build` | Type-checks and builds to `dist/` |
+| `npm run preview` | Serves the built app locally |
+| `npm run lint` | Runs ESLint |
+
+## Project structure
+
+```text
+src/
+├── App.tsx                      Renders the dashboard
+├── index.css                    Tailwind theme and fonts
+├── lib/utils.ts                 Class name helper
+└── features/tracker/
+    ├── routes/TrackerDashboard  Page layout, status badge, countdown
+    ├── hooks/useTrackerData     Fetching, validation, refresh timing
+    ├── components/              Turnout card, leaderboard, QR code, facts, background
+    ├── utils/config.ts          College colors and logos
+    └── types/                   API response types
+public/                          Logos, QR code, favicon
 ```
+
+## Preparing for the next election
+
+| Update | Where |
+| --- | --- |
+| Election year in the heading | [`OverallTurnoutCard.tsx`](src/features/tracker/components/OverallTurnoutCard.tsx) |
+| "Vote now" form link | [`TrackerDashboard.tsx`](src/features/tracker/routes/TrackerDashboard.tsx) |
+| Voting QR code | Replace [`public/QR_Code_Forms.png`](public/QR_Code_Forms.png) |
+| "Did you know?" facts | [`DidYouKnowWidget.tsx`](src/features/tracker/components/DidYouKnowWidget.tsx) |
+| Colleges, colors and logos | [`config.ts`](src/features/tracker/utils/config.ts), with logo files in `public/` |
+| Spreadsheet and credentials | [Backend README](https://github.com/KRMeeag/live-vote-count-backend-2526#setting-up-the-google-sheet) |
+
+Two things to watch for:
+
+- **The QR code and the form link are separate.** Update both, then scan the code and click the button to confirm they open the same form.
+- **College names must match the sheet exactly.** Each key in `config.ts` (such as `CEAS/CCJE`) must be identical to the name in column A. The desktop layout is designed for five cards, so if the number changes, adjust the grid rows in [`LeaderboardList.tsx`](src/features/tracker/components/LeaderboardList.tsx).
+
+## Deployment
+
+Run `npm run build` and host the `dist/` folder on any static host, such as Vercel.
+
+- Set `VITE_API_URL` to the deployed backend's URL **before building**. Vite writes it into the build, so changing it later means rebuilding.
+- Set `CORS_ORIGIN` on the backend to this app's URL, or the browser will block its requests.
+
+## Troubleshooting
+
+| What you see | What to check |
+| --- | --- |
+| "Fatal Connection Error" on load | The backend is running, `VITE_API_URL` is correct, `CORS_ORIGIN` matches this app's URL, and the sheet has a row for each college |
+| `DATA STALE` badge | The latest refresh failed. Check the backend logs. The app tries again every minute |
+| A college is gray with no logo | Its name in the sheet does not match a key in `config.ts` |
+| Overall turnout says `PENDING` | At least one college is marked `TRUE` in the sheet's under review column |
+
+---
+
+Built by [KRMeeag](https://github.com/KRMeeag).
